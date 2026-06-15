@@ -1,0 +1,136 @@
+import pygame
+import random
+import sys
+import os
+
+# Inicialización de Pygame
+pygame.init()
+
+# Configuración de la pantalla (Resolución recomendada)
+WIDTH, HEIGHT = 1280, 720
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("¡Atrapa al Topo! - Proyecto CETUS")
+clock = pygame.time.Clock()
+
+# Colores
+COLOR_CESPED = (34, 139, 34)
+COLOR_MADERA = (101, 67, 33)
+COLOR_TOPO = (160, 82, 45)
+COLOR_TEXTO = (255, 255, 255)
+COLOR_HOYO = (40, 40, 40)
+
+# Fuentes
+font_score = pygame.font.SysFont("Arial", 40, bold=True)
+font_timer = pygame.font.SysFont("Arial", 40, bold=True)
+font_title = pygame.font.SysFont("Arial", 60, bold=True)
+
+# Configuración del Tablero (3x3)
+COLS, ROWS = 3, 3
+HOLE_RADIUS = 60
+GAP_X, GAP_Y = 250, 150
+START_X = (WIDTH - (COLS - 1) * GAP_X) // 2
+START_Y = (HEIGHT - (ROWS - 1) * GAP_Y) // 2 + 50
+
+# Posiciones de los hoyos
+holes = []
+for row in range(ROWS):
+    for col in range(COLS):
+        x = START_X + col * GAP_X
+        y = START_Y + row * GAP_Y
+        holes.append((x, y))
+
+# Variables del Juego
+score = 0
+time_left = 30  # 30 segundos de partida
+active_mole = random.randint(0, len(holes) - 1)
+
+# Temporizadores personalizados
+MOLE_EVENT = pygame.USEREVENT + 1
+pygame.time.set_timer(MOLE_EVENT, 900)  # El topo cambia de lugar cada 900ms
+
+SECOND_EVENT = pygame.USEREVENT + 2
+pygame.time.set_timer(SECOND_EVENT, 1000) # Contador de segundos
+
+game_over = False
+
+# Bucle Principal del Juego
+while True:
+    screen.fill(COLOR_CESPED)
+    
+    # Manejo de Eventos
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            pygame.quit()
+            sys.exit()
+            
+        if not game_over:
+            if event.type == MOLE_EVENT:
+                active_mole = random.randint(0, len(holes) - 1)
+                
+            if event.type == SECOND_EVENT:
+                time_left -= 1
+                if time_left <= 0:
+                    game_over = True
+                    
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                mouse_pos = event.pos
+                # Verificar si se golpeó al topo activo
+                mole_x, mole_y = holes[active_mole]
+                distance = ((mouse_pos[0] - mole_x)**2 + (mouse_pos[1] - mole_y)**2)**0.5
+                if distance <= HOLE_RADIUS:
+                    score += 10
+                    # Mover el topo inmediatamente tras ser golpeado
+                    active_mole = random.randint(0, len(holes) - 1)
+        else:
+            # Reiniciar juego con la tecla ESPACIO
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
+                score = 0
+                time_left = 30
+                game_over = False
+                active_mole = random.randint(0, len(holes) - 1)
+
+    # Dibujar Hoyos y Topo
+    for i, (hx, hy) in enumerate(holes):
+        # Dibujar base del hoyo
+        pygame.draw.ellipse(screen, COLOR_HOYO, (hx - HOLE_RADIUS, hy - HOLE_RADIUS // 2, HOLE_RADIUS * 2, HOLE_RADIUS))
+        
+        # Si es el hoyo activo y el juego sigue, dibujar el topo
+        if i == active_mole and not game_over:
+            # Cuerpo del topo (Círculo/Óvalo saliendo del hoyo)
+            pygame.draw.circle(screen, COLOR_TOPO, (hx, hy - 20), 45)
+            # Ojos
+            pygame.draw.circle(screen, (0, 0, 0), (hx - 15, hy - 30), 5)
+            pygame.draw.circle(screen, (0, 0, 0), (hx + 15, hy - 30), 5)
+            # Nariz
+            pygame.draw.circle(screen, (255, 105, 180), (hx, hy - 15), 7)
+
+    # Interfaz de Usuario (UI)
+    # Banner superior
+    pygame.draw.rect(screen, COLOR_MADERA, (0, 0, WIDTH, 100))
+    
+    text_score = font_score.render(f"Puntuación: {score}", True, COLOR_TEXTO)
+    screen.blit(text_score, (40, 30))
+    
+    text_timer = font_timer.render(f"Tiempo: {time_left}s", True, COLOR_TEXTO)
+    screen.blit(text_timer, (WIDTH - 250, 30))
+
+    text_title = font_title.render("¡GOLPEA AL TOPO!", True, COLOR_TEXTO)
+    screen.blit(text_title, (WIDTH // 2 - text_title.get_width() // 2, 20))
+
+    # Pantalla de Fin de Juego
+    if game_over:
+        # Fondo semi-transparente
+        overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 180))
+        screen.blit(overlay, (0, 0))
+        
+        text_go = font_title.render("FIN DEL JUEGO", True, (255, 0, 0))
+        text_total = font_score.render(f"Puntuación Final: {score} puntos", True, COLOR_TEXTO)
+        text_retry = font_score.render("Presiona ESPACIO para volver a jugar", True, COLOR_TEXTO)
+        
+        screen.blit(text_go, (WIDTH // 2 - text_go.get_width() // 2, HEIGHT // 2 - 100))
+        screen.blit(text_total, (WIDTH // 2 - text_total.get_width() // 2, HEIGHT // 2))
+        screen.blit(text_retry, (WIDTH // 2 - text_retry.get_width() // 2, HEIGHT // 2 + 80))
+
+    pygame.display.flip()
+    clock.tick(60)
